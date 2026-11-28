@@ -24,6 +24,35 @@ type MinerIndicatorBizDal struct {
 	*_dal.BaseDal
 }
 
+// minerLuckySQL 渲染 luck_rate 查询，所有分支都强制带 epoch 谓词。
+func minerLuckySQL(it string) (string, error) {
+	tpl, err := pongo2.FromString(`select b.luck_rate
+		from chain.miner_stats b
+		where b.miner = ?
+		and b.interval = ? {% if it == '1y' %}and b.epoch >= ?{% else %}and b.epoch = ?{% endif %}`)
+	if err != nil {
+		return "", err
+	}
+	return tpl.Execute(pongo2.Context{"it": it})
+}
+
+// minerLuckyParams 返回 luck_rate 查询的绑定参数。
+//
+// chain.miner_stats 是按 RANGE(epoch) 分区的表（线上 318 个分区）。1y 分支此前完全
+// 不带 epoch 条件，PG 在计划期必须锁住全部分区：单会话 636 个分区名进计划，
+// 高频调用时 pg_locks 冲到 5 万+ 并触发 "out of shared memory"。
+//
+// 线上 1y 数据只写在日界 epoch（2026-11-28 实测：585 个矿工全部集中在同一个
+// epoch），所以用「最近一年」下界既能剪掉绝大多数分区，又保持原来取到的那一行不变。
+// 其他 interval 本来就有精确 epoch，这里只是把参数构造收拢到一处便于测试。
+func minerLuckyParams(it, address string, epoch int64) []interface{} {
+	params := []interface{}{address, it}
+	if it == "1y" {
+		return append(params, epoch-2880*365)
+	}
+	return append(params, epoch)
+}
+
 func (o MinerIndicatorBizDal) GetMinerLucky(ctx context.Context, ID actor.Id, interval *types.IntervalType) (item decimal.Decimal, err error) {
 	tx, err := o.DB(ctx)
 	if err != nil {
@@ -50,22 +79,12 @@ func (o MinerIndicatorBizDal) GetMinerLucky(ctx context.Context, ID actor.Id, in
 		it = "1y"
 	}
 
-	tpl, err := pongo2.FromString(`select b.luck_rate
-		from chain.miner_stats b
-		where b.miner = ?
-		and b.interval = ? {% if it != '1y'%} and b.epoch = ? {% endif %}`)
-
-	ponCtx := pongo2.Context{"it": it}
-	res, err := tpl.Execute(ponCtx)
+	res, err := minerLuckySQL(it)
 	if err != nil {
 		return
 	}
 
-	var params []interface{}
-	params = append(params, ID.Address(), it)
-	if it != "1y" {
-		params = append(params, epoch.Epoch)
-	}
+	params := minerLuckyParams(it, ID.Address(), epoch.Epoch)
 
 	err = tx.Raw(res, params...).Find(&item).Error
 	if err != nil {
