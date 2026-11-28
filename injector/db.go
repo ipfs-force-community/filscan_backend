@@ -15,6 +15,22 @@ import (
 
 var GormProviderSet = wire.NewSet(NewGormDB)
 
+// DefaultMaxOpenConns 是每个进程连接 PostgreSQL 的默认上限。
+// 线上 PG max_connections=100，API 与 syncer 是两台进程各自建池：
+// 旧的硬编码 500 会让两者合计远超服务端上限，连接耗尽时 syncer 的一致性检查
+// 把「拿不到连接」误判为链分叉（详见 modules/syncer/syncer.go 的错误分类）。
+// 40 × 2 = 80，给监控/巡检/临时 psql 留出余量；可由 config.db_max_open_conns 覆盖。
+const DefaultMaxOpenConns = 40
+
+// resolveMaxOpenConns 返回本进程应使用的 PG 连接池上限。
+// 配置缺省或非正数时一律回落到安全默认值，绝不返回 0（database/sql 的 0 表示无上限）。
+func resolveMaxOpenConns(conf *config.Config) int {
+	if conf == nil || conf.DBMaxOpenConns == nil || *conf.DBMaxOpenConns <= 0 {
+		return DefaultMaxOpenConns
+	}
+	return *conf.DBMaxOpenConns
+}
+
 func NewGormDB(conf *config.Config) (*gorm.DB, func(), error) {
 	
 	newLogger := logger.New(
@@ -39,7 +55,7 @@ func NewGormDB(conf *config.Config) (*gorm.DB, func(), error) {
 		return nil, nil, err
 	}
 	
-	_db.SetMaxOpenConns(500)
+	_db.SetMaxOpenConns(resolveMaxOpenConns(conf))
 	_db.SetConnMaxIdleTime(30 * time.Second)
 	
 	return db, func() {

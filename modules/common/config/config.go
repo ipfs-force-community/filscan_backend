@@ -8,6 +8,10 @@ type Config struct {
 	ABINodeToken          *string    `toml:"abi_node_token"`
 	MockMode              bool       `toml:"mock_mode"`       // API Mock 模式
 	DSN                   *string    `tom:"dsn"`              // 依赖数据库
+	// DBMaxOpenConns 限制单个进程打开的 PG 连接上限。
+	// 缺省（字段为空或 <=0）时用 injector.DefaultMaxOpenConns，避免两个进程各自
+	// 用 500 连接去打 max_connections=100 的 PostgreSQL（2026-11-28 事故根因之一）。
+	DBMaxOpenConns        *int       `toml:"db_max_open_conns"`
 	TestNet               bool       `toml:"test_net"`        // 是否为测试网络
 	SyncerAddress         *string    `toml:"syncer_address"`  // Syncer 监听地址
 	MonitorAddress        *string    `toml:"monitor_address"` // Monitor 监听地址
