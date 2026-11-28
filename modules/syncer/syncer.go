@@ -585,6 +585,11 @@ func (s *Syncer) sync(end chain.Epoch) (err error) {
 
 		rollEpoch, err = s.CheckBlockChainConsistency(checkStart, s.epoch) // 检查当前链上epoch的数据 与之前所有数据的差距
 		if err != nil {
+			if !shouldRollback(err) {
+				// DB 连接失败 / 上游超时等：只重试，绝不回滚（见 errors.go）。
+				s.log.Warnf("[%s,%s] 同步前一致性检查失败（非链分叉，不回滚）: %s", start, s.epoch, err)
+				return
+			}
 			s.log.Infof("[%s,%s] 触发回滚: %s", start, s.epoch, err)
 			err = s.Rollback(s.epoch, rollEpoch) //这里实际上是end是同步到了哪儿， rollEpoch是哪里发生了冲突
 			return
@@ -690,7 +695,11 @@ func (s *Syncer) sync(end chain.Epoch) (err error) {
 
 		rollEpoch, err = s.CheckConsistency(checkStart, end)
 		if err != nil {
-
+			if !shouldRollback(err) {
+				// DB 连接失败 / 上游超时等：只重试，绝不回滚（见 errors.go）。
+				s.log.Warnf("[%s,%s] 一致性检查失败（非链分叉，不回滚）: %s", start, end, err)
+				return
+			}
 			s.log.Infof("[%s,%s] 触发回滚: %s", start, end, err)
 			err = s.Rollback(end, rollEpoch) //这里实际上是end是同步到了哪儿， rollEpoch是哪里发生了冲突
 			if err != nil {
@@ -747,7 +756,7 @@ func (s *Syncer) CheckBlockChainConsistency(start, end chain.Epoch) (epoch chain
 		b := epochs[i]
 		if chain.CompareStringsCidsEquals(a.ParentKeys, b.Keys) {
 			if a.Epoch != se.Epoch { // 尤其要注意空高度的问题
-				err = fmt.Errorf("链分叉: %s ParentKeys: %v not match %s Keys: %v",
+				err = inconsistencyError("链分叉: %s ParentKeys: %v not match %s Keys: %v",
 					chain.Epoch(a.Epoch),
 					a.ParentKeys,
 					chain.Epoch(b.Epoch),
@@ -787,7 +796,7 @@ func (s *Syncer) CheckConsistency(start, end chain.Epoch) (epoch chain.Epoch, er
 	for i := 1; i < l; i++ {
 		b := epochs[i]
 		if !chain.CompareStringsCidsEquals(a.ParentKeys, b.Keys) {
-			err = fmt.Errorf("链分叉: %s ParentKeys: %v not match %s Keys: %v",
+			err = inconsistencyError("链分叉: %s ParentKeys: %v not match %s Keys: %v",
 				chain.Epoch(a.Epoch),
 				a.ParentKeys,
 				chain.Epoch(b.Epoch),
@@ -846,7 +855,7 @@ func (s *Syncer) CheckConsistency(start, end chain.Epoch) (epoch chain.Epoch, er
 	}
 	for _, name := range tasks {
 		if _, ok := tasksMap[name]; !ok {
-			err = fmt.Errorf("任务高度 %s 缺失", name)
+			err = inconsistencyError("任务高度 %s 缺失", name)
 			return epoch, err
 		}
 		for i := s.epoch.Int64(); i <= end.Int64(); i++ {
@@ -857,7 +866,7 @@ func (s *Syncer) CheckConsistency(start, end chain.Epoch) (epoch chain.Epoch, er
 				continue
 			}
 			if _, ok := tasksMap[name][i]; !ok {
-				err = fmt.Errorf("任务高度 %s 高度 %s 不一致", name, chain.Epoch(i))
+				err = inconsistencyError("任务高度 %s 高度 %s 不一致", name, chain.Epoch(i))
 				return epoch, err
 			}
 		}
