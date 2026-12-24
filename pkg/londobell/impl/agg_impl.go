@@ -115,6 +115,10 @@ func (l LondobellAggImpl) Address(ctx context.Context, addr chain.SmartAddress) 
 }
 
 func (l LondobellAggImpl) AggPreNetFee(ctx context.Context, start chain.Epoch, end chain.Epoch) (result []*londobell.AggPreNetFee, err error) {
+	end, ok := clampToBatchFeeEra(start, end)
+	if !ok {
+		return
+	}
 	resp, err := l.exec(ctx, "/aggregators/agg_pre_netfee", map[string]interface{}{
 		"start": start,
 		"end":   end,
@@ -130,6 +134,10 @@ func (l LondobellAggImpl) AggPreNetFee(ctx context.Context, start chain.Epoch, e
 }
 
 func (l LondobellAggImpl) AggProNetFee(ctx context.Context, start chain.Epoch, end chain.Epoch) (result []*londobell.AggProNetFee, err error) {
+	end, ok := clampToBatchFeeEra(start, end)
+	if !ok {
+		return
+	}
 	resp, err := l.exec(ctx, "/aggregators/agg_pro_netfee", map[string]interface{}{
 		"start": start,
 		"end":   end,
