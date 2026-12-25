@@ -29,6 +29,7 @@ func TestNetworkVersionFromEpoch(t *testing.T) {
 		{"goldenWeek", UpgradeGoldenWeekHeight.Int64(), network.Version27},
 		{"fireHorse", UpgradeFireHorseHeight.Int64(), network.Version28},
 		{"solstice", UpgradeSolsticeHeight.Int64(), network.Version29},
+		{"ponderosa", UpgradePonderosaHeight.Int64(), network.Version30},
 	}
 
 	for _, c := range cases {
@@ -45,6 +46,7 @@ func TestNetworkVersionFromEpoch(t *testing.T) {
 	}{
 		{"fireHorse-1", UpgradeFireHorseHeight.Int64() - 1, network.Version27},
 		{"solstice-1", UpgradeSolsticeHeight.Int64() - 1, network.Version28},
+		{"ponderosa-1", UpgradePonderosaHeight.Int64() - 1, network.Version29},
 	}
 	for _, c := range before {
 		if got := NetworkVersionFromEpoch(chain.Epoch(c.epoch)); got != c.want {
@@ -52,9 +54,12 @@ func TestNetworkVersionFromEpoch(t *testing.T) {
 		}
 	}
 
-	// 远超最后一个已排期高度时取最新版本
+	// 超过 Solstice 但没到 Ponderosa 时仍是 NV29；超过 Ponderosa 取最新版本
 	if got := NetworkVersionFromEpoch(chain.Epoch(UpgradeSolsticeHeight.Int64() + 1)); got != network.Version29 {
 		t.Errorf("beyond solstice: got=Version%d want=Version29", got)
+	}
+	if got := NetworkVersionFromEpoch(chain.Epoch(UpgradePonderosaHeight.Int64() + 1)); got != network.Version30 {
+		t.Errorf("beyond ponderosa: got=Version%d want=Version30", got)
 	}
 }
 
