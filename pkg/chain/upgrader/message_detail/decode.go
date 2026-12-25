@@ -13,6 +13,7 @@ import (
 	v17 "gitlab.forceup.in/fil-data-factory/filscan-backend/pkg/chain/upgrader/message_detail/v17"
 	v18 "gitlab.forceup.in/fil-data-factory/filscan-backend/pkg/chain/upgrader/message_detail/v18"
 	v19 "gitlab.forceup.in/fil-data-factory/filscan-backend/pkg/chain/upgrader/message_detail/v19"
+	v20 "gitlab.forceup.in/fil-data-factory/filscan-backend/pkg/chain/upgrader/message_detail/v20"
 	v8 "gitlab.forceup.in/fil-data-factory/filscan-backend/pkg/chain/upgrader/message_detail/v8"
 	v9 "gitlab.forceup.in/fil-data-factory/filscan-backend/pkg/chain/upgrader/message_detail/v9"
 )
@@ -92,6 +93,11 @@ func DecodeParamsFromVersion(epoch chain.Epoch, params interface{}, methodName s
 		if err != nil {
 			return
 		}
+	case 20:
+		ParamsResult, err = v20.DecodeMessageParams(params, methodName)
+		if err != nil {
+			return
+		}
 	default:
 		ParamsResult = params
 	}
@@ -162,6 +168,11 @@ func DecodeReturnsFromVersion(epoch chain.Epoch, returns interface{}, methodName
 		}
 	case 19:
 		ReturnResult, err = v19.DecodeMessageReturns(returns, methodName)
+		if err != nil {
+			return
+		}
+	case 20:
+		ReturnResult, err = v20.DecodeMessageReturns(returns, methodName)
 		if err != nil {
 			return
 		}

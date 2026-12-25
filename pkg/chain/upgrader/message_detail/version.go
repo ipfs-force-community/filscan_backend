@@ -42,9 +42,13 @@ var (
 	UpgradeTockHeight       = chain.Epoch(buildconstants.UpgradeTockHeight)
 	UpgradeGoldenWeekHeight = chain.Epoch(buildconstants.UpgradeGoldenWeekHeight)
 	UpgradeFireHorseHeight  = chain.Epoch(buildconstants.UpgradeFireHorseHeight)
-	// NV29 Solstice (FIP-0118). 主网为 UpgradeHeightUnscheduled，calibnet 为 4109133。
+	// NV29 Solstice (FIP-0118). 主网 6470279，calibnet 4109133。
 	UpgradeSolsticeHeight = chain.Epoch(buildconstants.UpgradeSolsticeHeight)
-	VersionMap            = map[int64]network.Version{
+	// NV30 Ponderosa (FIP-0119/0121/0122/0123/0124)。lotus 侧的常量目前还叫 UpgradeXxHeight
+	// 且两个网络都是 UpgradeHeightUnscheduled；上游 lotus#14120 合入后 calibnet 为 4400254，
+	// lotus#14121 合入后常量改名 UpgradePonderosaHeight，届时只需改这一行。
+	UpgradePonderosaHeight = chain.Epoch(buildconstants.UpgradeXxHeight)
+	VersionMap             = map[int64]network.Version{
 		GENESIS:                         network.Version0,
 		BREEZE:                          network.Version1,
 		SMOKE:                           network.Version2,
@@ -75,6 +79,7 @@ var (
 		UpgradeGoldenWeekHeight.Int64(): network.Version27,
 		UpgradeFireHorseHeight.Int64():  network.Version28,
 		UpgradeSolsticeHeight.Int64():   network.Version29,
+		UpgradePonderosaHeight.Int64():  network.Version30,
 	}
 )
 
@@ -85,6 +90,7 @@ func NetworkVersionFromEpoch(epoch chain.Epoch) (targetVersion network.Version) 
 		UpgradeWatermelonHeight.Int64(), UpgradeDragonHeight.Int64(), UpgradeWaffleHeight.Int64(),
 		UpgradeTuktukHeight.Int64(), UpgradeTeepHeight.Int64(), UpgradeTockHeight.Int64(),
 		UpgradeGoldenWeekHeight.Int64(), UpgradeFireHorseHeight.Int64(), UpgradeSolsticeHeight.Int64(),
+		UpgradePonderosaHeight.Int64(),
 	}
 
 	index := sort.Search(len(VersionList), func(i int) bool { return VersionList[i] > epoch.Int64() }) - 1 // 使用二分查找算法查找区间索引
